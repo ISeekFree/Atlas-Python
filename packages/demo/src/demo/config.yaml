@@ -1,0 +1,36 @@
+framework:
+  web:
+    auth:
+      jwt:
+        secret: ${FRAMEWORK_WEB_AUTH_JWT_SECRET:demo-sdk-dev-only-jwt-secret-change-me-0001}
+  mongo:
+    enabled: ${FRAMEWORK_MONGO_ENABLED:false}
+    auto-index: ${FRAMEWORK_MONGO_AUTO_INDEX:true}
+    clusters:
+      primary:
+        uri: ${MONGO_PRIMARY_URI:mongodb://127.0.0.1:27017}
+        datastores:
+          catalog:
+            database: framework_demo_catalog
+          audit:
+            database: framework_demo_audit
+      secondary:
+        uri: ${MONGO_SECONDARY_URI:mongodb://127.0.0.1:27018}
+        datastores:
+          sales:
+            database: framework_demo_sales
+          archive:
+            database: framework_demo_archive
+  redis:
+    enabled: ${FRAMEWORK_REDIS_ENABLED:false}
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+  grpc:
+    server:
+      port: 19090
+    client:
+      channels:
+        local:
+          target: ${:static://127.0.0.1:19090}
+          plaintext: true
+

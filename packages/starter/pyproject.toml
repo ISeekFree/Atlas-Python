@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atlaspy-starter"
+version = "0.1.0"
+description = "AtlasPY all-feature starter"
+requires-python = ">=3.11"
+dependencies = ["atlaspy-common", "atlaspy-auth", "atlaspy-web", "atlaspy-mongo", "atlaspy-redis", "atlaspy-grpc", "uvicorn>=0.24"]
+[tool.uv.sources]
+atlaspy-common = { workspace = true }
+atlaspy-auth = { workspace = true }
+atlaspy-web = { workspace = true }
+atlaspy-mongo = { workspace = true }
+atlaspy-redis = { workspace = true }
+atlaspy-grpc = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["atlas*"]

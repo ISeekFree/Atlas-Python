@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atlaspy-redis"
+version = "0.1.0"
+description = "AtlasPY Redis integration"
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6.0", "atlaspy-common"]
+optional-dependencies = { driver = ["redis>=5.0"] }
+[tool.uv.sources]
+atlaspy-common = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["atlas.integrations*", "atlas.redis*"]
