@@ -54,7 +54,7 @@ The SDK never interprets business JWT claim names. Register a context loader tha
 
 ## Optional integrations
 
-MongoDB reads `framework.mongo`, supports the Java-compatible nested `clusters.<cluster>.datastores` layout, keeps datastore names globally unique, and provides a memory backend for local tests. Redis reads `framework.redis` and exposes `KeyBuilder`. gRPC reads `framework.grpc`, creates named client channels lazily, and supplies `GrpcContext` plus `GrpcWebContextRequest`. Optional drivers are loaded only when an integration is constructed.
+MongoDB reads `framework.mongo`, supports the Java-compatible nested `clusters.<cluster>.datastores` layout, keeps datastore names globally unique, and provides a memory backend for local tests. Mongo discriminator fields are disabled globally by default. The Atlas CRUD layer never writes `_t` or `className`, and ignores those legacy fields when reading. Redis reads `framework.redis` and exposes `KeyBuilder`. gRPC reads `framework.grpc`, creates named client channels lazily, and supplies `GrpcContext` plus `GrpcWebContextRequest`. Optional drivers are loaded only when an integration is constructed.
 
 ## Verification
 

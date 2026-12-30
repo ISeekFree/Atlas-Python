@@ -3,11 +3,32 @@ from __future__ import annotations
 import unittest
 
 from atlas.integrations.grpc import GrpcWebContextRequest, parse_config as parse_grpc
-from atlas.integrations.mongo import MongoOptions, connect, parse_config as parse_mongo, compound_index, asc
+from atlas.integrations.mongo import CRUD, MongoOptions, connect, parse_config as parse_mongo, compound_index, asc
 from atlas.integrations.redis import KeyBuilder, parse_config as parse_redis, new_client
 
 
 class IntegrationContractTest(unittest.TestCase):
+    def test_mongo_discriminator_is_disabled_for_writes_and_legacy_reads(self):
+        config = parse_mongo(
+            """
+            framework:
+              mongo:
+                uri: memory://primary
+            """
+        )
+        registry = connect(config)
+        collection = registry.collection("records")
+        crud = CRUD(collection)
+        crud.insert({"_id": "new", "_t": "Record", "className": "example.Record", "nested": {"_t": "Nested"}})
+        self.assertNotIn("_t", collection.documents[0])
+        self.assertNotIn("className", collection.documents[0])
+        self.assertNotIn("_t", collection.documents[0]["nested"])
+
+        # Existing documents with type markers remain readable as ordinary
+        # business dictionaries and do not trigger a class-name check.
+        collection.documents.append({"_id": "legacy", "_t": "OldRecord", "className": "old.Record", "value": 7})
+        self.assertEqual(crud.find_by_id("legacy"), {"_id": "legacy", "value": 7})
+
     def test_mongo_nested_datastores_and_memory_crud(self):
         config = parse_mongo(
             """

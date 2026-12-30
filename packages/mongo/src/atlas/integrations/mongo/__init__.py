@@ -16,6 +16,11 @@ import yaml
 
 DEFAULT_CLUSTER = "default"
 DEFAULT_DATASTORE = "default"
+# Mongo documents are a storage contract, not a Python type registry. Keep
+# legacy discriminator keys out of documents written through the Atlas CRUD
+# layer. Reads also remove these keys so old documents do not become a type
+# validation requirement for callers.
+DISCRIMINATOR_FIELDS = frozenset(("_t", "className"))
 _ENV = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*|)(?::([^}]*))?\}")
 
 
@@ -329,15 +334,16 @@ class InMemoryCollection:
         return _Result(inserted_id=value["_id"])
 
     def find_one(self, filter: Mapping[str, Any] | None = None, *args, **kwargs):
-        return copy.deepcopy(next((doc for doc in self.documents if _matches(doc, filter or {})), None))
+        value = next((doc for doc in self.documents if _matches(doc, filter or {})), None)
+        return _without_discriminator(copy.deepcopy(value)) if value is not None else None
 
     def find(self, filter: Mapping[str, Any] | None = None, *args, **kwargs):
-        return [copy.deepcopy(doc) for doc in self.documents if _matches(doc, filter or {})]
+        return [_without_discriminator(copy.deepcopy(doc)) for doc in self.documents if _matches(doc, filter or {})]
 
     def update_one(self, filter: Mapping[str, Any], update: Mapping[str, Any], *args, **kwargs):
         for doc in self.documents:
             if _matches(doc, filter):
-                values = update.get("$set", update)
+                values = _without_discriminator(update.get("$set", update))
                 doc.update(values)
                 return _Result(matched_count=1, modified_count=1)
         return _Result(matched_count=0, modified_count=0)
@@ -470,21 +476,37 @@ def connect_config(path: str | Path, *entities: EntityMapping) -> Registry:
 
 class CRUD:
     def __init__(self, collection): self.collection = collection
-    def insert(self, entity): return self.collection.insert_one(entity)
-    def find_by_id(self, identifier): return self.collection.find_one({"_id": identifier})
-    def update_by_id(self, identifier, update): return self.collection.update_one({"_id": identifier}, update)
+    def insert(self, entity): return self.collection.insert_one(_to_document(entity))
+    def find_by_id(self, identifier): return _without_discriminator(self.collection.find_one({"_id": identifier}))
+    def update_by_id(self, identifier, update): return self.collection.update_one({"_id": identifier}, _without_discriminator(update))
     def delete_by_id(self, identifier): return self.collection.delete_one({"_id": identifier})
-    def find(self, filter: Mapping[str, Any] | None = None, **kwargs): return list(self.collection.find(filter or {}, **kwargs))
+    def find(self, filter: Mapping[str, Any] | None = None, **kwargs): return [_without_discriminator(item) for item in self.collection.find(filter or {}, **kwargs)]
 
 
 MongoCrudService = CRUD
 
 
 def _to_document(value):
-    if isinstance(value, Mapping): return dict(value)
-    if hasattr(value, "model_dump"): return value.model_dump(exclude_none=True)
-    if is_dataclass(value): return {item.name: getattr(value, item.name) for item in fields(value) if getattr(value, item.name) is not None}
-    return dict(vars(value))
+    if isinstance(value, Mapping): document = dict(value)
+    elif hasattr(value, "model_dump"): document = value.model_dump(exclude_none=True)
+    elif is_dataclass(value): document = {item.name: getattr(value, item.name) for item in fields(value) if getattr(value, item.name) is not None}
+    else: document = dict(vars(value))
+    return _without_discriminator(document)
+
+
+def _without_discriminator(value):
+    """Remove legacy type markers recursively without validating their values."""
+    if isinstance(value, Mapping):
+        return {
+            key: _without_discriminator(item)
+            for key, item in value.items()
+            if key not in DISCRIMINATOR_FIELDS
+        }
+    if isinstance(value, list):
+        return [_without_discriminator(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_without_discriminator(item) for item in value)
+    return value
 
 
 def _matches(document, filter):
@@ -492,7 +514,7 @@ def _matches(document, filter):
 
 
 __all__ = [
-    "MongoOptions", "AtlasMongoProperties", "ClusterOptions", "DatastoreOptions", "EntityMapping", "Registry", "AtlasMongoAutoConfiguration", "MongoClusterRegistry", "MorphiaDatastoreRegistry", "NamedMorphiaDatastoreFactoryBean", "CRUD", "MongoCrudService",
+    "MongoOptions", "AtlasMongoProperties", "ClusterOptions", "DatastoreOptions", "EntityMapping", "Registry", "AtlasMongoAutoConfiguration", "MongoClusterRegistry", "MorphiaDatastoreRegistry", "NamedMorphiaDatastoreFactoryBean", "CRUD", "MongoCrudService", "DISCRIMINATOR_FIELDS",
     "parse_config", "load_config", "connect", "connect_config", "map_entity", "MapEntity", "IndexKey", "IndexDefinition",
     "compound_index", "CompoundIndex", "asc", "Asc", "desc", "Desc", "text", "Text", "hashed", "Hashed", "indexes_for",
 ]
